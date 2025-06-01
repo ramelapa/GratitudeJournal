@@ -1,0 +1,293 @@
+import { 
+  users, 
+  gratitudeEntries, 
+  userProgress, 
+  categories, 
+  dailyPrompts,
+  type User, 
+  type InsertUser,
+  type GratitudeEntry,
+  type InsertGratitudeEntry,
+  type UserProgress,
+  type InsertUserProgress,
+  type Category,
+  type InsertCategory,
+  type DailyPrompt,
+  type InsertDailyPrompt
+} from "@shared/schema";
+
+export interface IStorage {
+  // User methods
+  getUser(id: number): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+
+  // Gratitude entry methods
+  getGratitudeEntries(userId: number, limit?: number, offset?: number): Promise<GratitudeEntry[]>;
+  getGratitudeEntriesByDate(userId: number, date: string): Promise<GratitudeEntry[]>;
+  createGratitudeEntry(entry: InsertGratitudeEntry): Promise<GratitudeEntry>;
+  updateGratitudeEntry(id: number, entry: Partial<InsertGratitudeEntry>): Promise<GratitudeEntry | undefined>;
+  deleteGratitudeEntry(id: number): Promise<boolean>;
+  toggleFavoriteEntry(id: number): Promise<GratitudeEntry | undefined>;
+
+  // User progress methods
+  getUserProgress(userId: number): Promise<UserProgress | undefined>;
+  updateUserProgress(userId: number, progress: Partial<InsertUserProgress>): Promise<UserProgress>;
+
+  // Category methods
+  getCategories(): Promise<Category[]>;
+  createCategory(category: InsertCategory): Promise<Category>;
+
+  // Daily prompt methods
+  getDailyPrompts(): Promise<DailyPrompt[]>;
+  getRandomPrompt(): Promise<DailyPrompt | undefined>;
+  createDailyPrompt(prompt: InsertDailyPrompt): Promise<DailyPrompt>;
+}
+
+export class MemStorage implements IStorage {
+  private users: Map<number, User>;
+  private gratitudeEntries: Map<number, GratitudeEntry>;
+  private userProgress: Map<number, UserProgress>;
+  private categories: Map<number, Category>;
+  private dailyPrompts: Map<number, DailyPrompt>;
+  private currentUserId: number;
+  private currentEntryId: number;
+  private currentProgressId: number;
+  private currentCategoryId: number;
+  private currentPromptId: number;
+
+  constructor() {
+    this.users = new Map();
+    this.gratitudeEntries = new Map();
+    this.userProgress = new Map();
+    this.categories = new Map();
+    this.dailyPrompts = new Map();
+    this.currentUserId = 1;
+    this.currentEntryId = 1;
+    this.currentProgressId = 1;
+    this.currentCategoryId = 1;
+    this.currentPromptId = 1;
+
+    // Initialize default categories
+    this.initializeDefaultData();
+  }
+
+  private initializeDefaultData() {
+    const defaultCategories = [
+      { name: "Family", icon: "fas fa-family", color: "#6B73FF" },
+      { name: "Career", icon: "fas fa-briefcase", color: "#4ECDC4" },
+      { name: "Health", icon: "fas fa-heart", color: "#FFB347" },
+      { name: "Personal", icon: "fas fa-smile", color: "#9C88FF" },
+      { name: "Nature", icon: "fas fa-leaf", color: "#50C878" },
+      { name: "Learning", icon: "fas fa-book", color: "#FF6B9D" }
+    ];
+
+    defaultCategories.forEach(cat => {
+      const category: Category = { ...cat, id: this.currentCategoryId++ };
+      this.categories.set(category.id, category);
+    });
+
+    const defaultPrompts = [
+      { text: "Think about a person who made you smile today. What did they do that brought you joy?", category: "Family", isActive: 1 },
+      { text: "What's something in nature that you noticed and appreciated today?", category: "Nature", isActive: 1 },
+      { text: "Reflect on a skill or ability you have that you're grateful for.", category: "Personal", isActive: 1 },
+      { text: "What's a simple pleasure that you enjoyed today?", category: "Personal", isActive: 1 },
+      { text: "Think about your health. What aspect are you most grateful for right now?", category: "Health", isActive: 1 },
+      { text: "What's something you learned recently that you're thankful for?", category: "Learning", isActive: 1 },
+      { text: "Who in your professional life are you grateful for and why?", category: "Career", isActive: 1 },
+      { text: "What's a comfort or convenience in your life that you might take for granted?", category: "Personal", isActive: 1 }
+    ];
+
+    defaultPrompts.forEach(prompt => {
+      const dailyPrompt: DailyPrompt = { ...prompt, id: this.currentPromptId++ };
+      this.dailyPrompts.set(dailyPrompt.id, dailyPrompt);
+    });
+  }
+
+  // User methods
+  async getUser(id: number): Promise<User | undefined> {
+    return this.users.get(id);
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    return Array.from(this.users.values()).find(user => user.username === username);
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const id = this.currentUserId++;
+    const user: User = { ...insertUser, id };
+    this.users.set(id, user);
+
+    // Initialize user progress
+    const progress: UserProgress = {
+      id: this.currentProgressId++,
+      userId: id,
+      currentStreak: 0,
+      longestStreak: 0,
+      totalEntries: 0,
+      lastEntryDate: null,
+      stats: null
+    };
+    this.userProgress.set(progress.id, progress);
+
+    return user;
+  }
+
+  // Gratitude entry methods
+  async getGratitudeEntries(userId: number, limit: number = 50, offset: number = 0): Promise<GratitudeEntry[]> {
+    const entries = Array.from(this.gratitudeEntries.values())
+      .filter(entry => entry.userId === userId)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(offset, offset + limit);
+    return entries;
+  }
+
+  async getGratitudeEntriesByDate(userId: number, date: string): Promise<GratitudeEntry[]> {
+    return Array.from(this.gratitudeEntries.values())
+      .filter(entry => 
+        entry.userId === userId && 
+        entry.createdAt.toISOString().split('T')[0] === date
+      );
+  }
+
+  async createGratitudeEntry(insertEntry: InsertGratitudeEntry): Promise<GratitudeEntry> {
+    const id = this.currentEntryId++;
+    const entry: GratitudeEntry = {
+      ...insertEntry,
+      id,
+      createdAt: new Date(),
+      isFavorite: insertEntry.isFavorite || 0
+    };
+    this.gratitudeEntries.set(id, entry);
+
+    // Update user progress
+    await this.updateUserProgressAfterEntry(insertEntry.userId);
+
+    return entry;
+  }
+
+  async updateGratitudeEntry(id: number, updates: Partial<InsertGratitudeEntry>): Promise<GratitudeEntry | undefined> {
+    const entry = this.gratitudeEntries.get(id);
+    if (!entry) return undefined;
+
+    const updatedEntry = { ...entry, ...updates };
+    this.gratitudeEntries.set(id, updatedEntry);
+    return updatedEntry;
+  }
+
+  async deleteGratitudeEntry(id: number): Promise<boolean> {
+    return this.gratitudeEntries.delete(id);
+  }
+
+  async toggleFavoriteEntry(id: number): Promise<GratitudeEntry | undefined> {
+    const entry = this.gratitudeEntries.get(id);
+    if (!entry) return undefined;
+
+    entry.isFavorite = entry.isFavorite === 1 ? 0 : 1;
+    this.gratitudeEntries.set(id, entry);
+    return entry;
+  }
+
+  // User progress methods
+  async getUserProgress(userId: number): Promise<UserProgress | undefined> {
+    return Array.from(this.userProgress.values()).find(progress => progress.userId === userId);
+  }
+
+  async updateUserProgress(userId: number, updates: Partial<InsertUserProgress>): Promise<UserProgress> {
+    const existingProgress = await this.getUserProgress(userId);
+    if (!existingProgress) {
+      const newProgress: UserProgress = {
+        id: this.currentProgressId++,
+        userId,
+        currentStreak: 0,
+        longestStreak: 0,
+        totalEntries: 0,
+        lastEntryDate: null,
+        stats: null,
+        ...updates
+      };
+      this.userProgress.set(newProgress.id, newProgress);
+      return newProgress;
+    }
+
+    const updatedProgress = { ...existingProgress, ...updates };
+    this.userProgress.set(existingProgress.id, updatedProgress);
+    return updatedProgress;
+  }
+
+  private async updateUserProgressAfterEntry(userId: number): Promise<void> {
+    const progress = await this.getUserProgress(userId);
+    const today = new Date().toISOString().split('T')[0];
+    
+    if (!progress) return;
+
+    const newTotalEntries = progress.totalEntries + 1;
+    let newCurrentStreak = progress.currentStreak;
+    let newLongestStreak = progress.longestStreak;
+
+    // Check if this is the first entry today
+    const todayEntries = await this.getGratitudeEntriesByDate(userId, today);
+    if (todayEntries.length === 1) { // First entry today
+      if (progress.lastEntryDate) {
+        const lastDate = new Date(progress.lastEntryDate);
+        const todayDate = new Date(today);
+        const daysDiff = Math.floor((todayDate.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24));
+
+        if (daysDiff === 1) {
+          // Consecutive day
+          newCurrentStreak = progress.currentStreak + 1;
+        } else if (daysDiff > 1) {
+          // Streak broken
+          newCurrentStreak = 1;
+        }
+        // If daysDiff === 0, it's the same day, don't change streak
+      } else {
+        // First entry ever
+        newCurrentStreak = 1;
+      }
+
+      newLongestStreak = Math.max(newLongestStreak, newCurrentStreak);
+    }
+
+    await this.updateUserProgress(userId, {
+      totalEntries: newTotalEntries,
+      currentStreak: newCurrentStreak,
+      longestStreak: newLongestStreak,
+      lastEntryDate: today
+    });
+  }
+
+  // Category methods
+  async getCategories(): Promise<Category[]> {
+    return Array.from(this.categories.values());
+  }
+
+  async createCategory(insertCategory: InsertCategory): Promise<Category> {
+    const id = this.currentCategoryId++;
+    const category: Category = { ...insertCategory, id };
+    this.categories.set(id, category);
+    return category;
+  }
+
+  // Daily prompt methods
+  async getDailyPrompts(): Promise<DailyPrompt[]> {
+    return Array.from(this.dailyPrompts.values()).filter(prompt => prompt.isActive === 1);
+  }
+
+  async getRandomPrompt(): Promise<DailyPrompt | undefined> {
+    const activePrompts = await this.getDailyPrompts();
+    if (activePrompts.length === 0) return undefined;
+    
+    const randomIndex = Math.floor(Math.random() * activePrompts.length);
+    return activePrompts[randomIndex];
+  }
+
+  async createDailyPrompt(insertPrompt: InsertDailyPrompt): Promise<DailyPrompt> {
+    const id = this.currentPromptId++;
+    const prompt: DailyPrompt = { ...insertPrompt, id };
+    this.dailyPrompts.set(id, prompt);
+    return prompt;
+  }
+}
+
+export const storage = new MemStorage();
