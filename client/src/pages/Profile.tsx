@@ -9,7 +9,11 @@ import { localStorage } from "@/lib/localStorage";
 import { useToast } from "@/hooks/use-toast";
 import { Download, Upload, Trash2, Settings, Bell, Moon, Share2, LogOut, User } from "lucide-react";
 
-export default function Profile() {
+interface ProfileProps {
+  onLogout: () => Promise<void>;
+}
+
+export default function Profile({ onLogout }: ProfileProps) {
   const { progress, entries, isOffline } = useGratitude();
   const { user, logout, isLoggingOut } = useAuth();
   const { toast } = useToast();

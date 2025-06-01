@@ -1,5 +1,4 @@
-import passport from 'passport';
-import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
+import bcrypt from 'bcryptjs';
 import session from 'express-session';
 import ConnectPgSimple from 'connect-pg-simple';
 import { Express } from 'express';
@@ -10,86 +9,54 @@ const PgSession = ConnectPgSimple(session);
 
 // Configure session middleware
 export function configureSession(app: Express) {
+  const sessionStore = new PgSession({
+    pool: pool,
+    tableName: 'sessions',
+    createTableIfMissing: false,
+  });
+
   app.use(session({
-    store: new PgSession({
-      pool: pool,
-      tableName: 'sessions',
-      createTableIfMissing: false
-    }),
-    secret: process.env.SESSION_SECRET!,
+    store: sessionStore,
+    secret: process.env.SESSION_SECRET || 'your-secret-key',
     resave: false,
     saveUninitialized: false,
     cookie: {
-      secure: process.env.NODE_ENV === 'production',
+      secure: false, // Set to true in production with HTTPS
       httpOnly: true,
-      maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
+      maxAge: 24 * 60 * 60 * 1000 // 24 hours
     }
   }));
-
-  app.use(passport.initialize());
-  app.use(passport.session());
 }
 
-// Configure OAuth strategies
-export function configurePassport() {
-  // Serialize user for session
-  passport.serializeUser((user: any, done) => {
-    done(null, user.id);
-  });
+// Helper function to hash passwords
+export async function hashPassword(password: string): Promise<string> {
+  const saltRounds = 10;
+  return bcrypt.hash(password, saltRounds);
+}
 
-  // Deserialize user from session
-  passport.deserializeUser(async (id: number, done) => {
-    try {
-      const user = await storage.getUser(id);
-      done(null, user || false);
-    } catch (error) {
-      done(error, false);
-    }
-  });
-
-  // Google OAuth Strategy
-  if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
-    passport.use(new GoogleStrategy({
-      clientID: process.env.GOOGLE_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-      callbackURL: "/auth/google/callback"
-    }, async (accessToken: any, refreshToken: any, profile: any, done: any) => {
-      try {
-        // Check if user exists
-        let user = await storage.getUserByProviderId('google', profile.id);
-        
-        if (!user) {
-          // Create new user
-          user = await storage.createUser({
-            email: profile.emails?.[0]?.value || null,
-            name: profile.displayName || null,
-            profileImage: profile.photos?.[0]?.value || null,
-            provider: 'google',
-            providerId: profile.id
-          });
-        }
-        
-        return done(null, user);
-      } catch (error) {
-        console.error('Google OAuth error:', error);
-        return done(error, false);
-      }
-    }));
-  }
+// Helper function to verify passwords
+export async function verifyPassword(password: string, hash: string): Promise<boolean> {
+  return bcrypt.compare(password, hash);
 }
 
 // Middleware to check if user is authenticated
 export function requireAuth(req: any, res: any, next: any) {
-  if (req.isAuthenticated()) {
+  if (req.session && req.session.userId) {
     return next();
+  } else {
+    return res.status(401).json({ error: 'Authentication required' });
   }
-  res.status(401).json({ error: 'Authentication required' });
 }
 
-// Get current user middleware
-export function getCurrentUser(req: any, res: any, next: any) {
-  if (req.isAuthenticated()) {
-    req.currentUser = req.user;
+// Get current user from session
+export async function getCurrentUser(req: any, res: any, next: any) {
+  if (req.session && req.session.userId) {
+    try {
+      const user = await storage.getUser(req.session.userId);
+      req.user = user;
+    } catch (error) {
+      console.error('Error fetching user:', error);
+    }
   }
   next();
 }
