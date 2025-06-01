@@ -147,6 +147,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Motivational quote routes
+  app.get("/api/quotes", async (req, res) => {
+    try {
+      const quotes = await storage.getMotivationalQuotes();
+      res.json(quotes);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch motivational quotes" });
+    }
+  });
+
+  app.get("/api/quotes/random", async (req, res) => {
+    try {
+      const quote = await storage.getRandomQuote();
+      if (!quote) {
+        return res.status(404).json({ message: "No quotes available" });
+      }
+      res.json(quote);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch random quote" });
+    }
+  });
+
   // Analytics/Stats route
   app.get("/api/stats/:userId", async (req, res) => {
     try {

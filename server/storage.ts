@@ -72,13 +72,15 @@ export class MemStorage implements IStorage {
     this.userProgress = new Map();
     this.categories = new Map();
     this.dailyPrompts = new Map();
+    this.motivationalQuotes = new Map();
     this.currentUserId = 1;
     this.currentEntryId = 1;
     this.currentProgressId = 1;
     this.currentCategoryId = 1;
     this.currentPromptId = 1;
+    this.currentQuoteId = 1;
 
-    // Initialize default categories
+    // Initialize default data
     this.initializeDefaultData();
   }
 
@@ -109,8 +111,36 @@ export class MemStorage implements IStorage {
     ];
 
     defaultPrompts.forEach(prompt => {
-      const dailyPrompt: DailyPrompt = { ...prompt, id: this.currentPromptId++ };
+      const dailyPrompt: DailyPrompt = { 
+        ...prompt, 
+        id: this.currentPromptId++,
+        category: prompt.category || null,
+        isActive: prompt.isActive || 1
+      };
       this.dailyPrompts.set(dailyPrompt.id, dailyPrompt);
+    });
+
+    // Initialize default motivational quotes
+    const defaultQuotes = [
+      { text: "Gratitude is not only the greatest of virtues but the parent of all others.", author: "Cicero", category: "wisdom" },
+      { text: "The unthankful heart discovers no mercies; but the thankful heart will find, in every hour, some heavenly blessings.", author: "Henry Ward Beecher", category: "spirituality" },
+      { text: "Gratitude turns what we have into enough.", author: "Anonymous", category: "contentment" },
+      { text: "Be thankful for what you have; you'll end up having more.", author: "Oprah Winfrey", category: "abundance" },
+      { text: "Gratitude is the healthiest of all human emotions.", author: "Zig Ziglar", category: "wellness" },
+      { text: "As we express our gratitude, we must never forget that the highest appreciation is not to utter words, but to live by them.", author: "John F. Kennedy", category: "action" },
+      { text: "Reflect upon your present blessings, of which every man has many - not on your past misfortunes, of which all men have some.", author: "Charles Dickens", category: "mindfulness" },
+      { text: "Gratitude is a powerful catalyst for happiness. It's the spark that lights a fire of joy in your soul.", author: "Amy Collette", category: "happiness" },
+      { text: "The more grateful I am, the more beauty I see.", author: "Mary Davis", category: "perspective" },
+      { text: "Gratitude makes sense of our past, brings peace for today, and creates a vision for tomorrow.", author: "Melody Beattie", category: "peace" }
+    ];
+
+    defaultQuotes.forEach(quote => {
+      const motivationalQuote: MotivationalQuote = { 
+        ...quote, 
+        id: this.currentQuoteId++,
+        isActive: 1
+      };
+      this.motivationalQuotes.set(motivationalQuote.id, motivationalQuote);
     });
   }
 
@@ -136,6 +166,9 @@ export class MemStorage implements IStorage {
       longestStreak: 0,
       totalEntries: 0,
       lastEntryDate: null,
+      totalPoints: 0,
+      level: 1,
+      currentTheme: "default",
       stats: null
     };
     this.userProgress.set(progress.id, progress);
@@ -170,7 +203,7 @@ export class MemStorage implements IStorage {
     };
     this.gratitudeEntries.set(id, entry);
 
-    // Update user progress
+    // Update user progress and award points
     await this.updateUserProgressAfterEntry(insertEntry.userId);
 
     return entry;
@@ -213,6 +246,9 @@ export class MemStorage implements IStorage {
         longestStreak: 0,
         totalEntries: 0,
         lastEntryDate: null,
+        totalPoints: 0,
+        level: 1,
+        currentTheme: "default",
         stats: null,
         ...updates
       };
@@ -234,10 +270,15 @@ export class MemStorage implements IStorage {
     const newTotalEntries = progress.totalEntries + 1;
     let newCurrentStreak = progress.currentStreak;
     let newLongestStreak = progress.longestStreak;
+    let pointsAwarded = 5; // Base points for any entry
+    let newTotalPoints = progress.totalPoints + pointsAwarded;
+    let newLevel = progress.level;
 
     // Check if this is the first entry today
     const todayEntries = await this.getGratitudeEntriesByDate(userId, today);
     if (todayEntries.length === 1) { // First entry today
+      pointsAwarded += 10; // Bonus for daily entry
+      
       if (progress.lastEntryDate) {
         const lastDate = new Date(progress.lastEntryDate);
         const todayDate = new Date(today);
@@ -246,6 +287,7 @@ export class MemStorage implements IStorage {
         if (daysDiff === 1) {
           // Consecutive day
           newCurrentStreak = progress.currentStreak + 1;
+          pointsAwarded += newCurrentStreak * 2; // Streak bonus
         } else if (daysDiff > 1) {
           // Streak broken
           newCurrentStreak = 1;
@@ -259,11 +301,17 @@ export class MemStorage implements IStorage {
       newLongestStreak = Math.max(newLongestStreak, newCurrentStreak);
     }
 
+    // Calculate new level (every 100 points = 1 level)
+    newTotalPoints = progress.totalPoints + pointsAwarded;
+    newLevel = Math.floor(newTotalPoints / 100) + 1;
+
     await this.updateUserProgress(userId, {
       totalEntries: newTotalEntries,
       currentStreak: newCurrentStreak,
       longestStreak: newLongestStreak,
-      lastEntryDate: today
+      lastEntryDate: today,
+      totalPoints: newTotalPoints,
+      level: newLevel
     });
   }
 
@@ -294,9 +342,39 @@ export class MemStorage implements IStorage {
 
   async createDailyPrompt(insertPrompt: InsertDailyPrompt): Promise<DailyPrompt> {
     const id = this.currentPromptId++;
-    const prompt: DailyPrompt = { ...insertPrompt, id };
+    const prompt: DailyPrompt = { 
+      ...insertPrompt, 
+      id,
+      category: insertPrompt.category || null,
+      isActive: insertPrompt.isActive || 1
+    };
     this.dailyPrompts.set(id, prompt);
     return prompt;
+  }
+
+  // Motivational quote methods
+  async getMotivationalQuotes(): Promise<MotivationalQuote[]> {
+    return Array.from(this.motivationalQuotes.values()).filter(quote => quote.isActive === 1);
+  }
+
+  async getRandomQuote(): Promise<MotivationalQuote | undefined> {
+    const activeQuotes = await this.getMotivationalQuotes();
+    if (activeQuotes.length === 0) return undefined;
+    
+    const randomIndex = Math.floor(Math.random() * activeQuotes.length);
+    return activeQuotes[randomIndex];
+  }
+
+  async createMotivationalQuote(insertQuote: InsertMotivationalQuote): Promise<MotivationalQuote> {
+    const id = this.currentQuoteId++;
+    const quote: MotivationalQuote = { 
+      ...insertQuote, 
+      id,
+      category: insertQuote.category || "general",
+      isActive: insertQuote.isActive || 1
+    };
+    this.motivationalQuotes.set(id, quote);
+    return quote;
   }
 }
 
