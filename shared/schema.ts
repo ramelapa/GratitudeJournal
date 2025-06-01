@@ -5,11 +5,11 @@ import { z } from "zod";
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
+  username: text("username").notNull().unique(),
   email: text("email").unique(),
+  passwordHash: text("password_hash").notNull(),
   name: text("name"),
   profileImage: text("profile_image"),
-  provider: text("provider").notNull(), // 'google', 'facebook', 'twitter', 'apple'
-  providerId: text("provider_id").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
