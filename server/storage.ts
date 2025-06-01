@@ -5,6 +5,10 @@ import {
   categories, 
   dailyPrompts,
   motivationalQuotes,
+  moodAnalytics,
+  emotionTags,
+  streakHistory,
+  userNotificationSettings,
   type User, 
   type InsertUser,
   type GratitudeEntry,
@@ -16,10 +20,18 @@ import {
   type DailyPrompt,
   type InsertDailyPrompt,
   type MotivationalQuote,
-  type InsertMotivationalQuote
+  type InsertMotivationalQuote,
+  type MoodAnalytics,
+  type InsertMoodAnalytics,
+  type EmotionTag,
+  type InsertEmotionTag,
+  type StreakHistory,
+  type InsertStreakHistory,
+  type UserNotificationSettings,
+  type InsertUserNotificationSettings
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, sql } from "drizzle-orm";
+import { eq, desc, and, sql, gte, lte } from "drizzle-orm";
 
 export interface IStorage {
   // User methods
@@ -53,6 +65,24 @@ export interface IStorage {
   getMotivationalQuotes(): Promise<MotivationalQuote[]>;
   getRandomQuote(): Promise<MotivationalQuote | undefined>;
   createMotivationalQuote(quote: InsertMotivationalQuote): Promise<MotivationalQuote>;
+
+  // Mood tracking methods
+  getMoodAnalytics(userId: number, startDate?: string, endDate?: string): Promise<MoodAnalytics[]>;
+  createMoodAnalytics(analytics: InsertMoodAnalytics): Promise<MoodAnalytics>;
+  updateMoodAnalytics(userId: number, date: string): Promise<void>;
+
+  // Emotion tag methods
+  getEmotionTags(): Promise<EmotionTag[]>;
+  createEmotionTag(tag: InsertEmotionTag): Promise<EmotionTag>;
+
+  // Streak tracking methods
+  getStreakHistory(userId: number, limit?: number): Promise<StreakHistory[]>;
+  createStreakHistory(streak: InsertStreakHistory): Promise<StreakHistory>;
+  updateStreakHistory(userId: number, date: string): Promise<void>;
+
+  // Notification settings methods
+  getUserNotificationSettings(userId: number): Promise<UserNotificationSettings | undefined>;
+  updateUserNotificationSettings(userId: number, settings: Partial<InsertUserNotificationSettings>): Promise<UserNotificationSettings>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -275,6 +305,222 @@ export class DatabaseStorage implements IStorage {
       .values(insertQuote)
       .returning();
     return quote;
+  }
+
+  // Mood tracking methods
+  async getMoodAnalytics(userId: number, startDate?: string, endDate?: string): Promise<MoodAnalytics[]> {
+    let query = db.select().from(moodAnalytics).where(eq(moodAnalytics.userId, userId));
+    
+    if (startDate) {
+      query = query.where(gte(moodAnalytics.date, startDate));
+    }
+    if (endDate) {
+      query = query.where(lte(moodAnalytics.date, endDate));
+    }
+    
+    return await query.orderBy(desc(moodAnalytics.date));
+  }
+
+  async createMoodAnalytics(insertAnalytics: InsertMoodAnalytics): Promise<MoodAnalytics> {
+    const [analytics] = await db
+      .insert(moodAnalytics)
+      .values(insertAnalytics)
+      .returning();
+    return analytics;
+  }
+
+  async updateMoodAnalytics(userId: number, date: string): Promise<void> {
+    // Get all entries for the user on this date
+    const entries = await this.getGratitudeEntriesByDate(userId, date);
+    
+    if (entries.length === 0) return;
+
+    // Calculate averages
+    const moodBeforeEntries = entries.filter(e => e.moodBefore !== null);
+    const moodAfterEntries = entries.filter(e => e.moodAfter !== null);
+    const energyEntries = entries.filter(e => e.energyLevel !== null);
+    const stressEntries = entries.filter(e => e.stressLevel !== null);
+    const sleepEntries = entries.filter(e => e.sleepQuality !== null);
+
+    const avgMoodBefore = moodBeforeEntries.length > 0 
+      ? Math.round(moodBeforeEntries.reduce((sum, e) => sum + (e.moodBefore || 0), 0) / moodBeforeEntries.length)
+      : null;
+    
+    const avgMoodAfter = moodAfterEntries.length > 0
+      ? Math.round(moodAfterEntries.reduce((sum, e) => sum + (e.moodAfter || 0), 0) / moodAfterEntries.length)
+      : null;
+
+    const avgEnergyLevel = energyEntries.length > 0
+      ? Math.round(energyEntries.reduce((sum, e) => sum + (e.energyLevel || 0), 0) / energyEntries.length)
+      : null;
+
+    const avgStressLevel = stressEntries.length > 0
+      ? Math.round(stressEntries.reduce((sum, e) => sum + (e.stressLevel || 0), 0) / stressEntries.length)
+      : null;
+
+    const avgSleepQuality = sleepEntries.length > 0
+      ? Math.round(sleepEntries.reduce((sum, e) => sum + (e.sleepQuality || 0), 0) / sleepEntries.length)
+      : null;
+
+    const moodImprovement = (avgMoodBefore !== null && avgMoodAfter !== null)
+      ? avgMoodAfter - avgMoodBefore
+      : null;
+
+    // Collect all emotions and find most common
+    const allEmotions: string[] = [];
+    entries.forEach(entry => {
+      if (entry.emotions) {
+        try {
+          const emotions = JSON.parse(entry.emotions);
+          if (Array.isArray(emotions)) {
+            allEmotions.push(...emotions);
+          }
+        } catch (e) {
+          // Skip invalid JSON
+        }
+      }
+    });
+
+    const emotionCounts = allEmotions.reduce((acc, emotion) => {
+      acc[emotion] = (acc[emotion] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+
+    const dominantEmotions = Object.entries(emotionCounts)
+      .sort(([,a], [,b]) => b - a)
+      .slice(0, 5)
+      .map(([emotion]) => emotion);
+
+    // Update or create mood analytics entry
+    await db
+      .insert(moodAnalytics)
+      .values({
+        userId,
+        date,
+        avgMoodBefore,
+        avgMoodAfter,
+        avgEnergyLevel,
+        avgStressLevel,
+        avgSleepQuality,
+        moodImprovement,
+        dominantEmotions: JSON.stringify(dominantEmotions),
+        entryCount: entries.length,
+      })
+      .onConflictDoUpdate({
+        target: [moodAnalytics.userId, moodAnalytics.date],
+        set: {
+          avgMoodBefore,
+          avgMoodAfter,
+          avgEnergyLevel,
+          avgStressLevel,
+          avgSleepQuality,
+          moodImprovement,
+          dominantEmotions: JSON.stringify(dominantEmotions),
+          entryCount: entries.length,
+        },
+      });
+  }
+
+  // Emotion tag methods
+  async getEmotionTags(): Promise<EmotionTag[]> {
+    return await db.select().from(emotionTags).where(eq(emotionTags.isActive, 1));
+  }
+
+  async createEmotionTag(insertTag: InsertEmotionTag): Promise<EmotionTag> {
+    const [tag] = await db
+      .insert(emotionTags)
+      .values(insertTag)
+      .returning();
+    return tag;
+  }
+
+  // Streak tracking methods
+  async getStreakHistory(userId: number, limit: number = 30): Promise<StreakHistory[]> {
+    return await db
+      .select()
+      .from(streakHistory)
+      .where(eq(streakHistory.userId, userId))
+      .orderBy(desc(streakHistory.date))
+      .limit(limit);
+  }
+
+  async createStreakHistory(insertStreak: InsertStreakHistory): Promise<StreakHistory> {
+    const [streak] = await db
+      .insert(streakHistory)
+      .values(insertStreak)
+      .returning();
+    return streak;
+  }
+
+  async updateStreakHistory(userId: number, date: string): Promise<void> {
+    // Get entries for this date
+    const entries = await this.getGratitudeEntriesByDate(userId, date);
+    const entryCount = entries.length;
+    
+    // Get previous day's streak to calculate current streak day
+    const yesterday = new Date(date);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = yesterday.toISOString().split('T')[0];
+    
+    const [previousStreak] = await db
+      .select()
+      .from(streakHistory)
+      .where(and(eq(streakHistory.userId, userId), eq(streakHistory.date, yesterdayStr)));
+    
+    const streakDay = (previousStreak && previousStreak.achieved === 1) 
+      ? previousStreak.streakDay + 1 
+      : 1;
+    
+    const achieved = entryCount > 0 ? 1 : 0;
+
+    // Update or create streak entry
+    await db
+      .insert(streakHistory)
+      .values({
+        userId,
+        date,
+        entryCount,
+        streakDay,
+        achieved,
+      })
+      .onConflictDoUpdate({
+        target: [streakHistory.userId, streakHistory.date],
+        set: {
+          entryCount,
+          streakDay,
+          achieved,
+        },
+      });
+  }
+
+  // Notification settings methods
+  async getUserNotificationSettings(userId: number): Promise<UserNotificationSettings | undefined> {
+    const [settings] = await db
+      .select()
+      .from(userNotificationSettings)
+      .where(eq(userNotificationSettings.userId, userId));
+    return settings;
+  }
+
+  async updateUserNotificationSettings(userId: number, updates: Partial<InsertUserNotificationSettings>): Promise<UserNotificationSettings> {
+    // Try to update existing settings
+    const [updated] = await db
+      .update(userNotificationSettings)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(userNotificationSettings.userId, userId))
+      .returning();
+
+    if (updated) {
+      return updated;
+    }
+
+    // If no existing settings, create new ones
+    const [newSettings] = await db
+      .insert(userNotificationSettings)
+      .values({ userId, ...updates })
+      .returning();
+    
+    return newSettings;
   }
 }
 
