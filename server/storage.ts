@@ -309,16 +309,20 @@ export class DatabaseStorage implements IStorage {
 
   // Mood tracking methods
   async getMoodAnalytics(userId: number, startDate?: string, endDate?: string): Promise<MoodAnalytics[]> {
-    let query = db.select().from(moodAnalytics).where(eq(moodAnalytics.userId, userId));
+    let conditions = [eq(moodAnalytics.userId, userId)];
     
     if (startDate) {
-      query = query.where(gte(moodAnalytics.date, startDate));
+      conditions.push(gte(moodAnalytics.date, startDate));
     }
     if (endDate) {
-      query = query.where(lte(moodAnalytics.date, endDate));
+      conditions.push(lte(moodAnalytics.date, endDate));
     }
     
-    return await query.orderBy(desc(moodAnalytics.date));
+    return await db
+      .select()
+      .from(moodAnalytics)
+      .where(and(...conditions))
+      .orderBy(desc(moodAnalytics.date));
   }
 
   async createMoodAnalytics(insertAnalytics: InsertMoodAnalytics): Promise<MoodAnalytics> {

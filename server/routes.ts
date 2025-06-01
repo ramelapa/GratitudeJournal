@@ -203,6 +203,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Mood analytics endpoints
+  app.get('/api/mood-analytics/:userId', requireAuth, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const { startDate, endDate } = req.query;
+      
+      const analytics = await storage.getMoodAnalytics(
+        userId, 
+        startDate as string, 
+        endDate as string
+      );
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching mood analytics:", error);
+      res.status(500).json({ message: "Failed to fetch mood analytics" });
+    }
+  });
+
+  // Emotion tags endpoints
+  app.get('/api/emotions', async (req, res) => {
+    try {
+      const emotions = await storage.getEmotionTags();
+      res.json(emotions);
+    } catch (error) {
+      console.error("Error fetching emotions:", error);
+      res.status(500).json({ message: "Failed to fetch emotions" });
+    }
+  });
+
+  // Streak history endpoints
+  app.get('/api/streak/:userId', requireAuth, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const limit = parseInt(req.query.limit as string) || 30;
+      
+      const streaks = await storage.getStreakHistory(userId, limit);
+      res.json(streaks);
+    } catch (error) {
+      console.error("Error fetching streak history:", error);
+      res.status(500).json({ message: "Failed to fetch streak history" });
+    }
+  });
+
+  // Notification settings endpoints
+  app.get('/api/notifications/:userId', requireAuth, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const settings = await storage.getUserNotificationSettings(userId);
+      
+      if (!settings) {
+        // Create default settings if none exist
+        const defaultSettings = await storage.updateUserNotificationSettings(userId, {});
+        return res.json(defaultSettings);
+      }
+      
+      res.json(settings);
+    } catch (error) {
+      console.error("Error fetching notification settings:", error);
+      res.status(500).json({ message: "Failed to fetch notification settings" });
+    }
+  });
+
+  app.put('/api/notifications/:userId', requireAuth, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const settings = await storage.updateUserNotificationSettings(userId, req.body);
+      res.json(settings);
+    } catch (error) {
+      console.error("Error updating notification settings:", error);
+      res.status(500).json({ message: "Failed to update notification settings" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
