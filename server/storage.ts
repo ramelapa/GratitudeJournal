@@ -4,6 +4,7 @@ import {
   userProgress, 
   categories, 
   dailyPrompts,
+  motivationalQuotes,
   type User, 
   type InsertUser,
   type GratitudeEntry,
@@ -13,7 +14,9 @@ import {
   type Category,
   type InsertCategory,
   type DailyPrompt,
-  type InsertDailyPrompt
+  type InsertDailyPrompt,
+  type MotivationalQuote,
+  type InsertMotivationalQuote
 } from "@shared/schema";
 
 export interface IStorage {
@@ -42,6 +45,11 @@ export interface IStorage {
   getDailyPrompts(): Promise<DailyPrompt[]>;
   getRandomPrompt(): Promise<DailyPrompt | undefined>;
   createDailyPrompt(prompt: InsertDailyPrompt): Promise<DailyPrompt>;
+
+  // Motivational quote methods
+  getMotivationalQuotes(): Promise<MotivationalQuote[]>;
+  getRandomQuote(): Promise<MotivationalQuote | undefined>;
+  createMotivationalQuote(quote: InsertMotivationalQuote): Promise<MotivationalQuote>;
 }
 
 export class MemStorage implements IStorage {
@@ -50,11 +58,13 @@ export class MemStorage implements IStorage {
   private userProgress: Map<number, UserProgress>;
   private categories: Map<number, Category>;
   private dailyPrompts: Map<number, DailyPrompt>;
+  private motivationalQuotes: Map<number, MotivationalQuote>;
   private currentUserId: number;
   private currentEntryId: number;
   private currentProgressId: number;
   private currentCategoryId: number;
   private currentPromptId: number;
+  private currentQuoteId: number;
 
   constructor() {
     this.users = new Map();

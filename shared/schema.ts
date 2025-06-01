@@ -24,6 +24,9 @@ export const userProgress = pgTable("user_progress", {
   longestStreak: integer("longest_streak").default(0).notNull(),
   totalEntries: integer("total_entries").default(0).notNull(),
   lastEntryDate: text("last_entry_date"), // YYYY-MM-DD format
+  totalPoints: integer("total_points").default(0).notNull(),
+  level: integer("level").default(1).notNull(),
+  currentTheme: text("current_theme").default("default").notNull(),
   stats: jsonb("stats"), // For additional statistics
 });
 
@@ -41,6 +44,14 @@ export const dailyPrompts = pgTable("daily_prompts", {
   isActive: integer("is_active").default(1).notNull(),
 });
 
+export const motivationalQuotes = pgTable("motivational_quotes", {
+  id: serial("id").primaryKey(),
+  text: text("text").notNull(),
+  author: text("author").notNull(),
+  category: text("category").default("general").notNull(),
+  isActive: integer("is_active").default(1).notNull(),
+});
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({ id: true });
 export const insertGratitudeEntrySchema = createInsertSchema(gratitudeEntries).omit({ 
@@ -50,6 +61,7 @@ export const insertGratitudeEntrySchema = createInsertSchema(gratitudeEntries).o
 export const insertUserProgressSchema = createInsertSchema(userProgress).omit({ id: true });
 export const insertCategorySchema = createInsertSchema(categories).omit({ id: true });
 export const insertDailyPromptSchema = createInsertSchema(dailyPrompts).omit({ id: true });
+export const insertMotivationalQuoteSchema = createInsertSchema(motivationalQuotes).omit({ id: true });
 
 // Types
 export type User = typeof users.$inferSelect;
@@ -66,3 +78,6 @@ export type InsertCategory = z.infer<typeof insertCategorySchema>;
 
 export type DailyPrompt = typeof dailyPrompts.$inferSelect;
 export type InsertDailyPrompt = z.infer<typeof insertDailyPromptSchema>;
+
+export type MotivationalQuote = typeof motivationalQuotes.$inferSelect;
+export type InsertMotivationalQuote = z.infer<typeof insertMotivationalQuoteSchema>;

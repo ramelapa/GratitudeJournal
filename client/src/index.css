@@ -28,6 +28,110 @@
   --surface: 210 17% 97%; /* #F8F9FA */
 }
 
+/* Ocean Theme */
+[data-theme="ocean"] {
+  --background: 210 40% 98%;
+  --foreground: 215 28% 17%;
+  --muted: 210 40% 96%;
+  --muted-foreground: 215 16% 47%;
+  --popover: 210 40% 98%;
+  --popover-foreground: 215 28% 17%;
+  --card: 210 40% 98%;
+  --card-foreground: 215 28% 17%;
+  --border: 214 32% 91%;
+  --input: 214 32% 91%;
+  --primary: 221 83% 53%; /* Ocean Blue */
+  --primary-foreground: 210 40% 98%;
+  --secondary: 210 40% 94%;
+  --secondary-foreground: 222 84% 5%;
+  --accent: 142 71% 45%; /* Teal */
+  --accent-foreground: 210 40% 98%;
+  --success: 142 71% 45%;
+  --success-foreground: 144 61% 20%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 210 40% 98%;
+  --ring: 221 83% 53%;
+  --surface: 210 40% 96%;
+}
+
+/* Forest Theme */
+[data-theme="forest"] {
+  --background: 120 40% 98%;
+  --foreground: 120 28% 17%;
+  --muted: 120 40% 96%;
+  --muted-foreground: 120 16% 47%;
+  --popover: 120 40% 98%;
+  --popover-foreground: 120 28% 17%;
+  --card: 120 40% 98%;
+  --card-foreground: 120 28% 17%;
+  --border: 120 32% 91%;
+  --input: 120 32% 91%;
+  --primary: 142 71% 45%; /* Forest Green */
+  --primary-foreground: 120 40% 98%;
+  --secondary: 120 40% 94%;
+  --secondary-foreground: 120 84% 5%;
+  --accent: 35 91% 62%; /* Golden Yellow */
+  --accent-foreground: 120 40% 98%;
+  --success: 142 71% 45%;
+  --success-foreground: 144 61% 20%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 120 40% 98%;
+  --ring: 142 71% 45%;
+  --surface: 120 40% 96%;
+}
+
+/* Sunset Theme */
+[data-theme="sunset"] {
+  --background: 25 40% 98%;
+  --foreground: 25 28% 17%;
+  --muted: 25 40% 96%;
+  --muted-foreground: 25 16% 47%;
+  --popover: 25 40% 98%;
+  --popover-foreground: 25 28% 17%;
+  --card: 25 40% 98%;
+  --card-foreground: 25 28% 17%;
+  --border: 25 32% 91%;
+  --input: 25 32% 91%;
+  --primary: 24 95% 53%; /* Sunset Orange */
+  --primary-foreground: 25 40% 98%;
+  --secondary: 25 40% 94%;
+  --secondary-foreground: 25 84% 5%;
+  --accent: 340 82% 52%; /* Sunset Pink */
+  --accent-foreground: 25 40% 98%;
+  --success: 142 71% 45%;
+  --success-foreground: 144 61% 20%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 25 40% 98%;
+  --ring: 24 95% 53%;
+  --surface: 25 40% 96%;
+}
+
+/* Lavender Theme */
+[data-theme="lavender"] {
+  --background: 270 40% 98%;
+  --foreground: 270 28% 17%;
+  --muted: 270 40% 96%;
+  --muted-foreground: 270 16% 47%;
+  --popover: 270 40% 98%;
+  --popover-foreground: 270 28% 17%;
+  --card: 270 40% 98%;
+  --card-foreground: 270 28% 17%;
+  --border: 270 32% 91%;
+  --input: 270 32% 91%;
+  --primary: 270 95% 75%; /* Lavender */
+  --primary-foreground: 270 40% 98%;
+  --secondary: 270 40% 94%;
+  --secondary-foreground: 270 84% 5%;
+  --accent: 310 82% 70%; /* Soft Pink */
+  --accent-foreground: 270 40% 98%;
+  --success: 142 71% 45%;
+  --success-foreground: 144 61% 20%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 270 40% 98%;
+  --ring: 270 95% 75%;
+  --surface: 270 40% 96%;
+}
+
 .dark {
   --background: 240 10% 3.9%;
   --foreground: 0 0% 98%;
@@ -84,6 +188,14 @@
   .animate-bounce-gentle {
     animation: bounceGentle 0.6s ease-in-out;
   }
+
+  .animate-points {
+    animation: pointsAnimation 0.8s ease-out;
+  }
+
+  .animate-sparkle {
+    animation: sparkle 1.5s ease-in-out infinite;
+  }
 }
 
 @keyframes fadeIn {
@@ -99,4 +211,15 @@
 @keyframes bounceGentle {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.05); }
+}
+
+@keyframes pointsAnimation {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  50% { transform: translateY(-20px) scale(1.2); opacity: 1; }
+  100% { transform: translateY(-40px) scale(0.8); opacity: 0; }
+}
+
+@keyframes sparkle {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.8; }
+  50% { transform: scale(1.2) rotate(180deg); opacity: 1; }
 }
