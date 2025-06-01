@@ -4,12 +4,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useGratitude } from "@/hooks/useGratitude";
+import { useAuth } from "@/hooks/useAuth";
 import { localStorage } from "@/lib/localStorage";
 import { useToast } from "@/hooks/use-toast";
-import { Download, Upload, Trash2, Settings, Bell, Moon, Share2 } from "lucide-react";
+import { Download, Upload, Trash2, Settings, Bell, Moon, Share2, LogOut, User } from "lucide-react";
 
 export default function Profile() {
   const { progress, entries, isOffline } = useGratitude();
+  const { user, logout, isLoggingOut } = useAuth();
   const { toast } = useToast();
   const [notifications, setNotifications] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
