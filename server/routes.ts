@@ -1,6 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { configureSession, configurePassport, requireAuth, getCurrentUser } from "./auth";
+import passport from 'passport';
 import { insertGratitudeEntrySchema, insertUserProgressSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {

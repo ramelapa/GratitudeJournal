@@ -5,8 +5,20 @@ import { z } from "zod";
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  email: text("email").unique(),
+  name: text("name"),
+  profileImage: text("profile_image"),
+  provider: text("provider").notNull(), // 'google', 'facebook', 'twitter', 'apple'
+  providerId: text("provider_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// Sessions table for storing user sessions
+export const sessions = pgTable("sessions", {
+  sid: text("sid").primaryKey(),
+  sess: jsonb("sess").notNull(),
+  expire: timestamp("expire").notNull(),
 });
 
 export const gratitudeEntries = pgTable("gratitude_entries", {
@@ -54,7 +66,11 @@ export const motivationalQuotes = pgTable("motivational_quotes", {
 });
 
 // Insert schemas
-export const insertUserSchema = createInsertSchema(users).omit({ id: true });
+export const insertUserSchema = createInsertSchema(users).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true 
+});
 export const insertGratitudeEntrySchema = createInsertSchema(gratitudeEntries).omit({ 
   id: true, 
   createdAt: true 
