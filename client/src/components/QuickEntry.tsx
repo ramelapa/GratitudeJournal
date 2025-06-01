@@ -3,10 +3,13 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useGratitude } from "@/hooks/useGratitude";
 import { useToast } from "@/hooks/use-toast";
+import { PointsAnimation } from "@/components/PointsAnimation";
 
 export function QuickEntry() {
   const [content, setContent] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("Personal");
+  const [showPointsAnimation, setShowPointsAnimation] = useState(false);
+  const [pointsAwarded, setPointsAwarded] = useState(0);
   const { categories, createEntry, isCreating, entries } = useGratitude();
   const { toast } = useToast();
 
@@ -16,7 +19,7 @@ export function QuickEntry() {
     return entryDate === today;
   }).length;
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!content.trim()) {
       toast({
         title: "Entry required",
@@ -26,18 +29,35 @@ export function QuickEntry() {
       return;
     }
 
-    createEntry({
-      userId: 1, // Mock user ID
-      content: content.trim(),
-      category: selectedCategory,
-      isFavorite: 0
-    });
+    try {
+      const result = await new Promise((resolve, reject) => {
+        createEntry({
+          userId: 1, // Mock user ID
+          content: content.trim(),
+          category: selectedCategory,
+          isFavorite: 0
+        }, {
+          onSuccess: (data: any) => resolve(data),
+          onError: (error: any) => reject(error)
+        });
+      });
 
-    setContent("");
-    toast({
-      title: "Gratitude saved!",
-      description: "Your gratitude entry has been recorded.",
-    });
+      const points = (result as any)?.pointsAwarded || 15;
+      setPointsAwarded(points);
+      setShowPointsAnimation(true);
+      setContent("");
+      
+      toast({
+        title: "Gratitude saved!",
+        description: `Your gratitude entry has been recorded. +${points} heart points!`,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to save your gratitude entry.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {

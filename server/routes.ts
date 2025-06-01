@@ -35,7 +35,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertGratitudeEntrySchema.parse(req.body);
       const entry = await storage.createGratitudeEntry(validatedData);
-      res.json(entry);
+      
+      // Calculate points awarded
+      const progress = await storage.getUserProgress(validatedData.userId);
+      const today = new Date().toISOString().split('T')[0];
+      const todayEntries = await storage.getGratitudeEntriesByDate(validatedData.userId, today);
+      
+      let pointsAwarded = 5; // Base points
+      if (todayEntries.length === 1) {
+        pointsAwarded += 10; // Daily bonus
+        if (progress && progress.currentStreak > 1) {
+          pointsAwarded += progress.currentStreak * 2; // Streak bonus
+        }
+      }
+      
+      res.json({ entry, pointsAwarded });
     } catch (error) {
       res.status(400).json({ message: "Invalid gratitude entry data" });
     }

@@ -177,13 +177,13 @@ export function useGratitude() {
           isFavorite: entry.isFavorite || 0
         };
         localStorage.addGratitudeEntry(newEntry);
-        return newEntry;
+        return { entry: newEntry, pointsAwarded: 15 }; // Base points for offline
       }
 
       const response = await apiRequest('POST', '/api/gratitude', entry);
-      const newEntry = await response.json();
-      localStorage.addGratitudeEntry(newEntry);
-      return newEntry;
+      const result = await response.json();
+      localStorage.addGratitudeEntry(result.entry || result);
+      return result.pointsAwarded ? result : { entry: result, pointsAwarded: 15 };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/gratitude', MOCK_USER_ID] });
