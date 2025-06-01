@@ -18,6 +18,8 @@ import {
   type MotivationalQuote,
   type InsertMotivationalQuote
 } from "@shared/schema";
+import { db } from "./db";
+import { eq, desc, and, sql } from "drizzle-orm";
 
 export interface IStorage {
   // User methods
@@ -50,6 +52,224 @@ export interface IStorage {
   getMotivationalQuotes(): Promise<MotivationalQuote[]>;
   getRandomQuote(): Promise<MotivationalQuote | undefined>;
   createMotivationalQuote(quote: InsertMotivationalQuote): Promise<MotivationalQuote>;
+}
+
+export class DatabaseStorage implements IStorage {
+  async getUser(id: number): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
+    
+    // Create initial user progress
+    await db.insert(userProgress).values({
+      userId: user.id,
+      currentStreak: 0,
+      longestStreak: 0,
+      totalEntries: 0,
+      totalPoints: 0,
+      level: 1,
+      currentTheme: "default"
+    });
+
+    return user;
+  }
+
+  async getGratitudeEntries(userId: number, limit: number = 50, offset: number = 0): Promise<GratitudeEntry[]> {
+    const entries = await db
+      .select()
+      .from(gratitudeEntries)
+      .where(eq(gratitudeEntries.userId, userId))
+      .orderBy(desc(gratitudeEntries.createdAt))
+      .limit(limit)
+      .offset(offset);
+    return entries;
+  }
+
+  async getGratitudeEntriesByDate(userId: number, date: string): Promise<GratitudeEntry[]> {
+    const entries = await db
+      .select()
+      .from(gratitudeEntries)
+      .where(
+        and(
+          eq(gratitudeEntries.userId, userId),
+          sql`DATE(${gratitudeEntries.createdAt}) = ${date}`
+        )
+      );
+    return entries;
+  }
+
+  async createGratitudeEntry(insertEntry: InsertGratitudeEntry): Promise<GratitudeEntry> {
+    const [entry] = await db
+      .insert(gratitudeEntries)
+      .values(insertEntry)
+      .returning();
+
+    // Update user progress
+    await this.updateUserProgressAfterEntry(insertEntry.userId);
+
+    return entry;
+  }
+
+  async updateGratitudeEntry(id: number, updates: Partial<InsertGratitudeEntry>): Promise<GratitudeEntry | undefined> {
+    const [entry] = await db
+      .update(gratitudeEntries)
+      .set(updates)
+      .where(eq(gratitudeEntries.id, id))
+      .returning();
+    return entry || undefined;
+  }
+
+  async deleteGratitudeEntry(id: number): Promise<boolean> {
+    const result = await db
+      .delete(gratitudeEntries)
+      .where(eq(gratitudeEntries.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async toggleFavoriteEntry(id: number): Promise<GratitudeEntry | undefined> {
+    const [entry] = await db
+      .select()
+      .from(gratitudeEntries)
+      .where(eq(gratitudeEntries.id, id));
+    
+    if (!entry) return undefined;
+
+    const [updatedEntry] = await db
+      .update(gratitudeEntries)
+      .set({ isFavorite: entry.isFavorite === 1 ? 0 : 1 })
+      .where(eq(gratitudeEntries.id, id))
+      .returning();
+
+    return updatedEntry;
+  }
+
+  async getUserProgress(userId: number): Promise<UserProgress | undefined> {
+    const [progress] = await db
+      .select()
+      .from(userProgress)
+      .where(eq(userProgress.userId, userId));
+    return progress || undefined;
+  }
+
+  async updateUserProgress(userId: number, updates: Partial<InsertUserProgress>): Promise<UserProgress> {
+    const [progress] = await db
+      .update(userProgress)
+      .set(updates)
+      .where(eq(userProgress.userId, userId))
+      .returning();
+    return progress;
+  }
+
+  private async updateUserProgressAfterEntry(userId: number): Promise<void> {
+    const currentProgress = await this.getUserProgress(userId);
+    const today = new Date().toISOString().split('T')[0];
+    const todayEntries = await this.getGratitudeEntriesByDate(userId, today);
+    
+    let pointsEarned = 15; // Base points
+    let newStreak = currentProgress?.currentStreak || 0;
+    
+    // First entry of the day bonus
+    if (todayEntries.length === 1) {
+      pointsEarned += 10;
+      
+      // Update streak
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      const yesterdayStr = yesterday.toISOString().split('T')[0];
+      
+      if (currentProgress?.lastEntryDate === yesterdayStr) {
+        newStreak += 1;
+      } else if (currentProgress?.lastEntryDate !== today) {
+        newStreak = 1;
+      }
+      
+      // Streak bonus
+      if (newStreak >= 7) pointsEarned += 25;
+      else if (newStreak >= 3) pointsEarned += 10;
+    }
+
+    const totalEntries = (currentProgress?.totalEntries || 0) + 1;
+    const totalPoints = (currentProgress?.totalPoints || 0) + pointsEarned;
+    const level = Math.floor(totalPoints / 100) + 1;
+    const longestStreak = Math.max(newStreak, currentProgress?.longestStreak || 0);
+
+    await this.updateUserProgress(userId, {
+      currentStreak: newStreak,
+      longestStreak,
+      totalEntries,
+      totalPoints,
+      level,
+      lastEntryDate: today
+    });
+  }
+
+  async getCategories(): Promise<Category[]> {
+    const allCategories = await db.select().from(categories);
+    return allCategories;
+  }
+
+  async createCategory(insertCategory: InsertCategory): Promise<Category> {
+    const [category] = await db
+      .insert(categories)
+      .values(insertCategory)
+      .returning();
+    return category;
+  }
+
+  async getDailyPrompts(): Promise<DailyPrompt[]> {
+    const prompts = await db
+      .select()
+      .from(dailyPrompts)
+      .where(eq(dailyPrompts.isActive, 1));
+    return prompts;
+  }
+
+  async getRandomPrompt(): Promise<DailyPrompt | undefined> {
+    const prompts = await this.getDailyPrompts();
+    if (prompts.length === 0) return undefined;
+    return prompts[Math.floor(Math.random() * prompts.length)];
+  }
+
+  async createDailyPrompt(insertPrompt: InsertDailyPrompt): Promise<DailyPrompt> {
+    const [prompt] = await db
+      .insert(dailyPrompts)
+      .values(insertPrompt)
+      .returning();
+    return prompt;
+  }
+
+  async getMotivationalQuotes(): Promise<MotivationalQuote[]> {
+    const quotes = await db
+      .select()
+      .from(motivationalQuotes)
+      .where(eq(motivationalQuotes.isActive, 1));
+    return quotes;
+  }
+
+  async getRandomQuote(): Promise<MotivationalQuote | undefined> {
+    const quotes = await this.getMotivationalQuotes();
+    if (quotes.length === 0) return undefined;
+    return quotes[Math.floor(Math.random() * quotes.length)];
+  }
+
+  async createMotivationalQuote(insertQuote: InsertMotivationalQuote): Promise<MotivationalQuote> {
+    const [quote] = await db
+      .insert(motivationalQuotes)
+      .values(insertQuote)
+      .returning();
+    return quote;
+  }
 }
 
 export class MemStorage implements IStorage {
@@ -378,4 +598,4 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

@@ -1,4 +1,5 @@
 import { pgTable, text, serial, integer, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -81,3 +82,26 @@ export type InsertDailyPrompt = z.infer<typeof insertDailyPromptSchema>;
 
 export type MotivationalQuote = typeof motivationalQuotes.$inferSelect;
 export type InsertMotivationalQuote = z.infer<typeof insertMotivationalQuoteSchema>;
+
+// Relations
+export const usersRelations = relations(users, ({ many, one }) => ({
+  gratitudeEntries: many(gratitudeEntries),
+  progress: one(userProgress, {
+    fields: [users.id],
+    references: [userProgress.userId],
+  }),
+}));
+
+export const gratitudeEntriesRelations = relations(gratitudeEntries, ({ one }) => ({
+  user: one(users, {
+    fields: [gratitudeEntries.userId],
+    references: [users.id],
+  }),
+}));
+
+export const userProgressRelations = relations(userProgress, ({ one }) => ({
+  user: one(users, {
+    fields: [userProgress.userId],
+    references: [users.id],
+  }),
+}));
