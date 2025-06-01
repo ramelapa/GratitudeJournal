@@ -7,6 +7,50 @@ import { insertGratitudeEntrySchema, insertUserProgressSchema } from "@shared/sc
 
 export async function registerRoutes(app: Express): Promise<Server> {
   
+  // Configure authentication
+  configureSession(app);
+  configurePassport();
+
+  // Authentication routes
+  app.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
+  app.get('/auth/google/callback', 
+    passport.authenticate('google', { failureRedirect: '/login' }),
+    (req, res) => res.redirect('/')
+  );
+
+  app.get('/auth/facebook', passport.authenticate('facebook', { scope: ['email'] }));
+  app.get('/auth/facebook/callback',
+    passport.authenticate('facebook', { failureRedirect: '/login' }),
+    (req, res) => res.redirect('/')
+  );
+
+  app.get('/auth/twitter', passport.authenticate('twitter'));
+  app.get('/auth/twitter/callback',
+    passport.authenticate('twitter', { failureRedirect: '/login' }),
+    (req, res) => res.redirect('/')
+  );
+
+  app.get('/auth/apple', passport.authenticate('apple'));
+  app.get('/auth/apple/callback',
+    passport.authenticate('apple', { failureRedirect: '/login' }),
+    (req, res) => res.redirect('/')
+  );
+
+  app.post('/auth/logout', (req, res) => {
+    req.logout((err) => {
+      if (err) return res.status(500).json({ error: 'Logout failed' });
+      res.json({ success: true });
+    });
+  });
+
+  app.get('/auth/user', getCurrentUser, (req: any, res) => {
+    if (req.currentUser) {
+      res.json(req.currentUser);
+    } else {
+      res.status(401).json({ error: 'Not authenticated' });
+    }
+  });
+
   // Gratitude entry routes
   app.get("/api/gratitude/:userId", async (req, res) => {
     try {
