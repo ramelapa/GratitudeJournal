@@ -26,6 +26,10 @@ export function useAuth() {
   const { data: user, isLoading } = useQuery({
     queryKey: ['/api/auth/user'],
     retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+    refetchOnReconnect: false,
+    staleTime: Infinity,
   });
 
   const loginMutation = useMutation({

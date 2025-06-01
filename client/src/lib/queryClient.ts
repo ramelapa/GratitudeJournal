@@ -33,8 +33,12 @@ export const getQueryFn: <T>(options: {
       credentials: "include",
     });
 
-    if (unauthorizedBehavior === "returnNull" && res.status === 401) {
-      return null;
+    if (res.status === 401) {
+      if (unauthorizedBehavior === "returnNull") {
+        return null;
+      } else {
+        return null; // Don't throw for auth endpoints, just return null
+      }
     }
 
     await throwIfResNotOk(res);
