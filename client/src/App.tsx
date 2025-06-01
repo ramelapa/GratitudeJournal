@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ThemeProvider } from "@/contexts/ThemeContext";
 import { BottomNavigation } from "@/components/BottomNavigation";
 import Home from "@/pages/Home";
 import Journal from "@/pages/Journal";
@@ -52,13 +53,15 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">
-          {renderCurrentPage()}
-          <BottomNavigation activeTab={activeTab} onTabChange={setActiveTab} />
-        </div>
-        <Toaster />
-      </TooltipProvider>
+      <ThemeProvider>
+        <TooltipProvider>
+          <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">
+            {renderCurrentPage()}
+            <BottomNavigation activeTab={activeTab} onTabChange={setActiveTab} />
+          </div>
+          <Toaster />
+        </TooltipProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

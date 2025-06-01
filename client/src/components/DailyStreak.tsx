@@ -1,4 +1,5 @@
 import { useGratitude } from "@/hooks/useGratitude";
+import { Heart, Trophy, Zap } from "lucide-react";
 
 export function DailyStreak() {
   const { progress, stats } = useGratitude();
@@ -17,16 +18,16 @@ export function DailyStreak() {
   const weeklyActivity = stats?.weeklyActivity || [];
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6 mt-4 animate-fade-in">
+    <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 mb-6 mt-4 animate-fade-in">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <p className="text-gray-600 text-sm">Current Streak</p>
+          <p className="text-gray-600 dark:text-gray-400 text-sm">Current Streak</p>
           <p className="text-3xl font-bold text-primary">{progress?.currentStreak || 0}</p>
-          <p className="text-gray-500 text-xs">days</p>
+          <p className="text-gray-500 dark:text-gray-500 text-xs">days</p>
         </div>
         <div className="text-right">
-          <p className="text-gray-600 text-sm">Today</p>
-          <p className="text-lg font-semibold text-gray-800">{currentDate}</p>
+          <p className="text-gray-600 dark:text-gray-400 text-sm">Today</p>
+          <p className="text-lg font-semibold text-gray-800 dark:text-gray-200">{currentDate}</p>
           <div className="flex items-center mt-2">
             {isComplete ? (
               <>
@@ -40,6 +41,25 @@ export function DailyStreak() {
               </>
             )}
           </div>
+        </div>
+      </div>
+      
+      {/* Gamification Stats */}
+      <div className="grid grid-cols-3 gap-4 mb-4">
+        <div className="text-center bg-red-50 dark:bg-red-900/20 rounded-xl p-3">
+          <Heart className="w-5 h-5 text-red-500 mx-auto mb-1" />
+          <p className="text-lg font-bold text-red-500">{progress?.totalPoints || 0}</p>
+          <p className="text-xs text-gray-600 dark:text-gray-400">Heart Points</p>
+        </div>
+        <div className="text-center bg-yellow-50 dark:bg-yellow-900/20 rounded-xl p-3">
+          <Trophy className="w-5 h-5 text-yellow-500 mx-auto mb-1" />
+          <p className="text-lg font-bold text-yellow-500">Level {progress?.level || 1}</p>
+          <p className="text-xs text-gray-600 dark:text-gray-400">Current Level</p>
+        </div>
+        <div className="text-center bg-blue-50 dark:bg-blue-900/20 rounded-xl p-3">
+          <Zap className="w-5 h-5 text-blue-500 mx-auto mb-1" />
+          <p className="text-lg font-bold text-blue-500">{progress?.totalEntries || 0}</p>
+          <p className="text-xs text-gray-600 dark:text-gray-400">Total Entries</p>
         </div>
       </div>
       

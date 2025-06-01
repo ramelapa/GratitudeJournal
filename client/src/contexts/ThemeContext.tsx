@@ -62,15 +62,16 @@ export const themes = [
 ];
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>('default');
-
-  useEffect(() => {
-    // Load saved theme from localStorage
-    const savedTheme = localStorage.getItem('gratitude-theme') as Theme;
-    if (savedTheme && themes.find(t => t.id === savedTheme)) {
-      setThemeState(savedTheme);
+  const [theme, setThemeState] = useState<Theme>(() => {
+    // Safe initialization with localStorage check
+    if (typeof window !== 'undefined') {
+      const savedTheme = localStorage.getItem('gratitude-theme') as Theme;
+      if (savedTheme && themes.find(t => t.id === savedTheme)) {
+        return savedTheme;
+      }
     }
-  }, []);
+    return 'default';
+  });
 
   useEffect(() => {
     // Apply theme to document
@@ -89,8 +90,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       root.setAttribute('data-theme', theme);
     }
     
-    // Save theme to localStorage
-    localStorage.setItem('gratitude-theme', theme);
+    // Save theme to localStorage (only if window is available)
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('gratitude-theme', theme);
+    }
   }, [theme]);
 
   const setTheme = (newTheme: Theme) => {

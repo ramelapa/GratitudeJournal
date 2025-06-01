@@ -119,6 +119,12 @@ export function QuickEntry() {
           {isCreating ? "Saving..." : "Add Gratitude"}
         </Button>
       </div>
+
+      <PointsAnimation 
+        points={pointsAwarded}
+        show={showPointsAnimation}
+        onComplete={() => setShowPointsAnimation(false)}
+      />
     </div>
   );
 }
