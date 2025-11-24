@@ -1,155 +1,61 @@
-# Gratitude Journal PWA
+# CloudCleanr
 
-A responsive gratitude journal Progressive Web App with mood tracking and correlation analytics.
+CloudCleanr is an MVP web app that connects to Google Drive via OAuth2 + PKCE, scans storage, surfaces the largest files and duplicate files, and simulates deletes through a serverless backend (API Gateway + Lambda + DynamoDB) deployed with AWS CDK.
 
 ## Features
+- Modern Next.js 14 (App Router) + Tailwind UI
+- Google OAuth2 PKCE client-side flow
+- Refresh token encrypted and stored in DynamoDB
+- Dashboard with storage usage, largest 20 files, duplicate detection (name + size), and simulated delete
+- Mock mode (`MOCK=true`) to run fully locally without AWS/Google
+- AWS CDK stack that provisions DynamoDB, API Gateway routes, and Lambda functions
 
-- User authentication with username/password
-- Gratitude entry creation with categories
-- Mood tracking before and after gratitude practice
-- Emotion tagging and correlation analytics
-- Daily streaks and progress tracking
-- Interactive dashboard with charts and insights
-- PWA capabilities for mobile experience
+## Getting Started (local mock)
+1. Install dependencies
+   ```bash
+   npm install
+   ```
+2. Copy env template
+   ```bash
+   cp .env.local.example .env.local
+   ```
+3. Enable mock mode (default in example) and run
+   ```bash
+   npm run dev
+   ```
+4. Open `http://localhost:3000` and click **Connect Google Drive** or go directly to `/dashboard` to see mock data.
 
-## Tech Stack
+## Real Google OAuth
+1. Create a Google Cloud OAuth2 client (Web application). Add redirect URI: `http://localhost:3000/dashboard`.
+2. Update `.env.local` with `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`.
+3. Set `MOCK=false` and start the app. After signing in, the dashboard will exchange the authorization code for tokens and store the refresh token via the `/storeToken` Lambda/API route.
 
-- **Frontend**: React.js, TypeScript, TailwindCSS
-- **Backend**: Node.js, Express.js
-- **Database**: PostgreSQL with Drizzle ORM
-- **Authentication**: Session-based with bcrypt
-- **Charts**: Recharts for analytics visualization
-- **Deployment**: Containerized with Docker
+## AWS Deployment (CDK)
+1. Set `ENCRYPTION_KEY` to a 64-char hex string and `TOKENS_TABLE` name in your environment.
+2. Bootstrap CDK if needed: `npx cdk bootstrap`.
+3. Deploy stack: `npm run cdk -- deploy` (uses `aws/cdk/bin/cdk.ts`).
+4. Outputs include the API Gateway base URL and DynamoDB table name. Configure `NEXT_PUBLIC_API_BASE` to point to the API URL in production so the Next.js client calls API Gateway directly.
 
-## Local Development
+## Backend Endpoints
+- `POST /storeToken` – encrypt and persist refresh token (PK: userId)
+- `GET /getToken` – retrieve and decrypt stored token
+- `GET /scan` – return storage quota and largest 20 files (size desc)
+- `GET /duplicates` – group duplicate files by name + size
+- `POST /delete` – simulate deletion (logs only)
 
-1. **Clone and install dependencies:**
-```bash
-npm install
+## Project Structure
+```
+app/                # Next.js app router pages, API routes, components
+aws/lambdas/        # Lambda handlers for API Gateway
+aws/cdk/            # CDK app + stack
+styles/             # Tailwind entry
 ```
 
-2. **Set up environment variables:**
-Create a `.env` file with:
-```
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gratitude_journal
-SESSION_SECRET=your-secure-session-secret-here
-```
+## Testing
+- `npm run lint` – lint the Next.js app
+- `npm run dev` – run local dev server in mock mode by default
 
-3. **Start with Docker Compose:**
-```bash
-docker-compose up -d
-```
-
-4. **Push database schema:**
-```bash
-npm run db:push
-```
-
-5. **Start development server:**
-```bash
-npm run dev
-```
-
-## AWS Deployment Options
-
-### Option 1: AWS App Runner (Recommended)
-
-1. **Create ECR repository:**
-```bash
-aws ecr create-repository --repository-name gratitude-journal
-```
-
-2. **Build and push Docker image:**
-```bash
-# Get login token
-aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin [account-id].dkr.ecr.us-east-1.amazonaws.com
-
-# Build and tag
-docker build -t gratitude-journal .
-docker tag gratitude-journal:latest [account-id].dkr.ecr.us-east-1.amazonaws.com/gratitude-journal:latest
-
-# Push to ECR
-docker push [account-id].dkr.ecr.us-east-1.amazonaws.com/gratitude-journal:latest
-```
-
-3. **Create App Runner service:**
-- Go to AWS App Runner console
-- Create service from container registry
-- Select your ECR image
-- Configure environment variables
-- Deploy
-
-### Option 2: AWS ECS with Fargate
-
-1. **Create ECS cluster:**
-```bash
-aws ecs create-cluster --cluster-name gratitude-journal
-```
-
-2. **Create task definition** (see deployment files)
-
-3. **Create service:**
-```bash
-aws ecs create-service \
-  --cluster gratitude-journal \
-  --service-name gratitude-journal-service \
-  --task-definition gratitude-journal:1 \
-  --desired-count 1 \
-  --launch-type FARGATE
-```
-
-### Option 3: AWS Elastic Beanstalk
-
-1. **Install EB CLI:**
-```bash
-pip install awsebcli
-```
-
-2. **Initialize and deploy:**
-```bash
-eb init
-eb create production
-eb deploy
-```
-
-## Database Setup
-
-### AWS RDS PostgreSQL
-
-1. **Create RDS instance:**
-```bash
-aws rds create-db-instance \
-  --db-instance-identifier gratitude-journal-db \
-  --db-instance-class db.t3.micro \
-  --engine postgres \
-  --master-username postgres \
-  --master-user-password [secure-password] \
-  --allocated-storage 20
-```
-
-2. **Update DATABASE_URL environment variable** with RDS endpoint
-
-## Environment Variables
-
-Required environment variables for production:
-
-- `DATABASE_URL` - PostgreSQL connection string
-- `SESSION_SECRET` - Secure session secret (32+ characters)
-- `NODE_ENV` - Set to "production"
-
-## Security Considerations
-
-- Store secrets in AWS Secrets Manager
-- Use VPC for database isolation
-- Enable SSL/TLS for all connections
-- Regular security updates and monitoring
-
-## Monitoring
-
-- CloudWatch Logs for application logs
-- CloudWatch Alarms for health monitoring
-- Health check endpoint at `/health`
-
-## License
-
-MIT License
+## Notes
+- The MVP never performs real deletes; `/delete` only logs.
+- Mock mode bypasses Google and DynamoDB to keep local iteration fast.
+- Encryption uses AES-256-GCM; ensure `ENCRYPTION_KEY` is a 64-hex string.
